@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { Bench, BenchRunOptions } from 'vitest';
 import { z } from 'zod';
 
@@ -460,6 +461,9 @@ const benchOpts: BenchRunOptions = {
  * and `input`; routing the input through a local keeps the hot loop off module
  * export getters, whose overhead vitest warns about. A lone subject runs on
  * its own, since `bench.compare` needs two or more.
+ *
+ * Under `vitest bench --mode lib` (`pnpm bench:lib`) only this library's
+ * subjects run, matched by `lor-zod` in the name.
  */
 export const compareSubjects = <T, I>(
   bench: Bench,
@@ -467,9 +471,10 @@ export const compareSubjects = <T, I>(
   input: I,
   run: (subject: T, input: I) => unknown,
 ): Promise<unknown> => {
-  const registrations = Object.entries(subjects).map(([name, subject]) =>
-    bench(name, () => run(subject, input)),
+  const selected = Object.entries(subjects).filter(
+    ([name]) => import.meta.env.MODE !== 'lib' || name.includes('lor-zod'),
   );
+  const registrations = selected.map(([name, subject]) => bench(name, () => run(subject, input)));
   const [single, ...rest] = registrations;
   return single && rest.length === 0
     ? single.run(benchOpts)
