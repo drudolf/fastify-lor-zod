@@ -83,7 +83,7 @@
       "!**/node_modules",
       "!**/coverage",
       "!.claude",
-      "!bench/results.json",
+      "!.vitest",
       "!.perf"
     ]
   }

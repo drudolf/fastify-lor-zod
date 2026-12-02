@@ -5,5 +5,5 @@ coverage
 tsconfig.tsbuildinfo
 .DS_Store
 /.claude
-bench/results.json
+.vitest/
 .perf/

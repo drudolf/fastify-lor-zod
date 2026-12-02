@@ -1,7 +1,7 @@
 import { serializerCompiler as fastifyOrgSerializer } from '@fastify/type-provider-zod';
 import { serializerCompiler as turkerSerializer } from 'fastify-type-provider-zod';
 import { serializerCompiler as samchungySerializer } from 'fastify-zod-openapi';
-import { bench, describe } from 'vitest';
+import { test } from 'vitest';
 
 import {
   fastSerializerCompiler as lorZodFastSerializer,
@@ -9,7 +9,7 @@ import {
   serializerCompiler as lorZodSerializer,
 } from '../src/serializer/serializer.js';
 import {
-  benchOpts,
+  compareSubjects,
   OrderSchema,
   OrderSchemaWithCodec,
   PaymentResponse,
@@ -84,29 +84,15 @@ for (const [name, compiler] of Object.entries(codecProviders)) {
 const userSerializers = compile(allProviders, UserResponse, '/users/42');
 const orderSerializers = compile(allProviders, OrderSchema, '/orders/1');
 
-describe('without codecs — simple object (UserResponse)', () => {
-  for (const [name, serialize] of Object.entries(userSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validUserResponseData);
-      },
-      benchOpts,
-    );
-  }
-});
+test('without codecs — simple object (UserResponse)', ({ bench }) =>
+  compareSubjects(bench, userSerializers, validUserResponseData, (serialize, data) => {
+    _result = serialize(data);
+  }));
 
-describe('without codecs — deeply nested (Order, 10 items)', () => {
-  for (const [name, serialize] of Object.entries(orderSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validOrderData);
-      },
-      benchOpts,
-    );
-  }
-});
+test('without codecs — deeply nested (Order, 10 items)', ({ bench }) =>
+  compareSubjects(bench, orderSerializers, validOrderData, (serialize, data) => {
+    _result = serialize(data);
+  }));
 
 // --- With codecs (auto-detect → safeEncode) ---
 // Codec groups run only the codec-capable serializers (see codecProviders above).
@@ -114,58 +100,35 @@ describe('without codecs — deeply nested (Order, 10 items)', () => {
 const userCodecSerializers = compile(codecProviders, UserResponseWithCodec, '/users/42');
 const orderCodecSerializers = compile(codecProviders, OrderSchemaWithCodec, '/orders/1');
 
-describe('with codecs — simple object (UserResponse + date codec)', () => {
-  for (const [name, serialize] of Object.entries(userCodecSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validUserResponseDataWithCodec);
-      },
-      benchOpts,
-    );
-  }
-});
+test('with codecs — simple object (UserResponse + date codec)', ({ bench }) =>
+  compareSubjects(
+    bench,
+    userCodecSerializers,
+    validUserResponseDataWithCodec,
+    (serialize, data) => {
+      _result = serialize(data);
+    },
+  ));
 
-describe('with codecs — deeply nested (Order + money codec)', () => {
-  for (const [name, serialize] of Object.entries(orderCodecSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validOrderDataWithCodec);
-      },
-      benchOpts,
-    );
-  }
-});
+test('with codecs — deeply nested (Order + money codec)', ({ bench }) =>
+  compareSubjects(bench, orderCodecSerializers, validOrderDataWithCodec, (serialize, data) => {
+    _result = serialize(data);
+  }));
 
 // --- Other schema shapes (without codecs) ---
 
 const paymentSerializers = compile(allProviders, PaymentResponse, '/payments/1');
 const treeSerializers = compile(allProviders, TreeNodeSchema, '/tree');
 
-describe('without codecs — discriminated union (Payment)', () => {
-  for (const [name, serialize] of Object.entries(paymentSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validPaymentSuccess);
-      },
-      benchOpts,
-    );
-  }
-});
+test('without codecs — discriminated union (Payment)', ({ bench }) =>
+  compareSubjects(bench, paymentSerializers, validPaymentSuccess, (serialize, data) => {
+    _result = serialize(data);
+  }));
 
-describe('without codecs — recursive tree (3 levels deep)', () => {
-  for (const [name, serialize] of Object.entries(treeSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validTreeData);
-      },
-      benchOpts,
-    );
-  }
-});
+test('without codecs — recursive tree (3 levels deep)', ({ bench }) =>
+  compareSubjects(bench, treeSerializers, validTreeData, (serialize, data) => {
+    _result = serialize(data);
+  }));
 
 // --- Large payload (array-heavy response) ---
 
@@ -177,17 +140,10 @@ if (!OrderSchema.safeParse(validOrderDataLarge).success) {
 
 const largeOrderSerializers = compile(allProviders, OrderSchema, '/orders/large');
 
-describe('without codecs — large array (Order, 1000 items)', () => {
-  for (const [name, serialize] of Object.entries(largeOrderSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validOrderDataLarge);
-      },
-      benchOpts,
-    );
-  }
-});
+test('without codecs — large array (Order, 1000 items)', ({ bench }) =>
+  compareSubjects(bench, largeOrderSerializers, validOrderDataLarge, (serialize, data) => {
+    _result = serialize(data);
+  }));
 
 // --- One-way transform in the response schema (lor-zod only — capability) ---
 // All three competitors fail this schema (probe-verified 2026-07-06):
@@ -203,14 +159,12 @@ const transformSerializers = compile(
   '/users/42/display',
 );
 
-describe('transforms — one-way transform in response (lor-zod only — capability)', () => {
-  for (const [name, serialize] of Object.entries(transformSerializers)) {
-    bench(
-      name,
-      () => {
-        _result = serialize(validUserResponseDataWithTransform);
-      },
-      benchOpts,
-    );
-  }
-});
+test('transforms — one-way transform in response (lor-zod only — capability)', ({ bench }) =>
+  compareSubjects(
+    bench,
+    transformSerializers,
+    validUserResponseDataWithTransform,
+    (serialize, data) => {
+      _result = serialize(data);
+    },
+  ));
