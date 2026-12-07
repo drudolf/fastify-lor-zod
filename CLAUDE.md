@@ -22,7 +22,7 @@ fastify-lor-zod — a Fastify type provider that integrates Zod v4 for schema va
 - `pnpm check` — run Biome (lint + format)
 - `pnpm check:fix` — auto-fix Biome issues
 - `pnpm knip` — detect unused exports, dependencies, and files
-- `pnpm typecheck` — `tsc --noEmit` for `src/`, then `tsc -p tsconfig.bench.json` for `bench/`
+- `pnpm typecheck` — `tsc --noEmit` for `src/`, then `tsc -p tsconfig.bench.json` and `tsc -p tsconfig.scripts.json` for `bench/` and `scripts/`
 - `pnpm bench` — run benchmarks (vitest bench)
 - `pnpm changeset` — create a changeset for versioning
 
