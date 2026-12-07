@@ -1,13 +1,13 @@
 import { validatorCompiler as fastifyOrgValidator } from '@fastify/type-provider-zod';
 import { validatorCompiler as turkerValidator } from 'fastify-type-provider-zod';
 import { validatorCompiler as samchungyValidator } from 'fastify-zod-openapi';
-import { bench, describe } from 'vitest';
+import { test } from 'vitest';
 import { z } from 'zod';
 
 import { validatorCompiler as lorZodValidator } from '../src/validator/validator.js';
 import {
-  benchOpts,
   CreateUserBody,
+  compareSubjects,
   OrderSchema,
   PaymentResponse,
   TreeNodeSchema,
@@ -44,53 +44,25 @@ const orderValidators = compile(providers, OrderSchema, 'body');
 const paymentValidators = compile(providers, PaymentResponse, 'body');
 const treeValidators = compile(providers, TreeNodeSchema, 'body');
 
-describe('validation — simple object (CreateUser)', () => {
-  for (const [name, validate] of Object.entries(userValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(validCreateUserData);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation — simple object (CreateUser)', ({ bench }) =>
+  compareSubjects(bench, userValidators, validCreateUserData, (validate, data) => {
+    _result = validate(data);
+  }));
 
-describe('validation — deeply nested (Order, 10 items)', () => {
-  for (const [name, validate] of Object.entries(orderValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(validOrderData);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation — deeply nested (Order, 10 items)', ({ bench }) =>
+  compareSubjects(bench, orderValidators, validOrderData, (validate, data) => {
+    _result = validate(data);
+  }));
 
-describe('validation — discriminated union (Payment)', () => {
-  for (const [name, validate] of Object.entries(paymentValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(validPaymentSuccess);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation — discriminated union (Payment)', ({ bench }) =>
+  compareSubjects(bench, paymentValidators, validPaymentSuccess, (validate, data) => {
+    _result = validate(data);
+  }));
 
-describe('validation — recursive tree (3 levels deep)', () => {
-  for (const [name, validate] of Object.entries(treeValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(validTreeData);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation — recursive tree (3 levels deep)', ({ bench }) =>
+  compareSubjects(bench, treeValidators, validTreeData, (validate, data) => {
+    _result = validate(data);
+  }));
 
 // --- Error-path scenarios (issue counts and shapes vary construction cost) ---
 
@@ -106,41 +78,20 @@ const invalidOrderManyIssues = {
 
 const invalidPaymentUnknownStatus = { ...validPaymentSuccess, status: 'exploded' };
 
-describe('validation error path — single issue (CreateUser)', () => {
-  for (const [name, validate] of Object.entries(userValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(invalidUserSingleIssue);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation error path — single issue (CreateUser)', ({ bench }) =>
+  compareSubjects(bench, userValidators, invalidUserSingleIssue, (validate, data) => {
+    _result = validate(data);
+  }));
 
-describe('validation error path — many nested issues (Order)', () => {
-  for (const [name, validate] of Object.entries(orderValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(invalidOrderManyIssues);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation error path — many nested issues (Order)', ({ bench }) =>
+  compareSubjects(bench, orderValidators, invalidOrderManyIssues, (validate, data) => {
+    _result = validate(data);
+  }));
 
-describe('validation error path — discriminated union (Payment)', () => {
-  for (const [name, validate] of Object.entries(paymentValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(invalidPaymentUnknownStatus);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation error path — discriminated union (Payment)', ({ bench }) =>
+  compareSubjects(bench, paymentValidators, invalidPaymentUnknownStatus, (validate, data) => {
+    _result = validate(data);
+  }));
 
 // Single-value array querystring: fastify-lor-zod retries and succeeds (#151);
 // competitors reject — this measures our retry overhead against their error path.
@@ -151,17 +102,10 @@ const coercionValidators = compile(
 );
 const singleValueQuerystring = { tags: 'a', ids: 'b' };
 
-describe('validation — coercion retry (single-value array querystring)', () => {
-  for (const [name, validate] of Object.entries(coercionValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(singleValueQuerystring);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation — coercion retry (single-value array querystring)', ({ bench }) =>
+  compareSubjects(bench, coercionValidators, singleValueQuerystring, (validate, data) => {
+    _result = validate(data);
+  }));
 
 // --- Headers and params (lor-zod routes these through the #151 coercion
 // wrapper on the success path — a real-world cost the competitors do not pay
@@ -183,17 +127,10 @@ const realisticHeaderBag = {
   connection: 'keep-alive',
 };
 
-describe('validation — headers (loose object, realistic header bag)', () => {
-  for (const [name, validate] of Object.entries(headerValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(realisticHeaderBag);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation — headers (loose object, realistic header bag)', ({ bench }) =>
+  compareSubjects(bench, headerValidators, realisticHeaderBag, (validate, data) => {
+    _result = validate(data);
+  }));
 
 const paramValidators = compile(
   providers,
@@ -202,14 +139,7 @@ const paramValidators = compile(
 );
 const stringParams = { id: '42', slug: 'user-profile' };
 
-describe('validation — params (string coercion)', () => {
-  for (const [name, validate] of Object.entries(paramValidators)) {
-    bench(
-      name,
-      () => {
-        _result = validate(stringParams);
-      },
-      benchOpts,
-    );
-  }
-});
+test('validation — params (string coercion)', ({ bench }) =>
+  compareSubjects(bench, paramValidators, stringParams, (validate, data) => {
+    _result = validate(data);
+  }));

@@ -21,10 +21,16 @@ import { validatorCompiler as turkerValidator } from 'fastify-type-provider-zod'
 import { validatorCompiler as samchungyValidator } from 'fastify-zod-openapi';
 import { z } from 'zod';
 
+import { PerformanceObserver, performance } from 'node:perf_hooks';
+
 // Built output on purpose: src imports use .js specifiers that node's
 // type-stripping cannot resolve; `pnpm bench:memory` builds dist first.
-import { validatorCompiler as lorZodValidator } from '../dist/index.js';
-import { PerformanceObserver, performance } from 'node:perf_hooks';
+// Loaded dynamically so `pnpm typecheck` does not need dist to exist; the
+// type comes from src, which dist is built from.
+const distEntry = '../dist/index.js';
+const { validatorCompiler: lorZodValidator }: typeof import('../src/index.js') = await import(
+  distEntry
+);
 
 const globalGc = (globalThis as { gc?: () => void }).gc;
 if (!globalGc) {
