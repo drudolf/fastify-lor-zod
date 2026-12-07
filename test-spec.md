@@ -265,10 +265,10 @@ Byte-identical snapshot output with turkerdev/fastify-type-provider-zod `fastify
 - [x] Generated OAS 3.0.3 spec passes official metaschema validation
 - [x] Generated OAS 3.1.0 spec passes official metaschema validation
 
-## Fast safe parse (`validator/fast-safe-parse.test.ts`) — 18 tests
+## Fast safe parse (`validator/fast-safe-parse.test.ts`) — 20 tests
 
 - [x] Fast-path error is instanceof ZodError, core $ZodError, and Error
-- [x] Fast-path error has name ZodError and captured stack trace
+- [x] Fast-path error has name ZodError and a frame-less stack like classic safeParse
 - [x] Fast-path error message matches classic safeParse message exactly
 - [x] Fast-path error issues deep-equal classic safeParse issues
 - [x] Fast-path error format and flatten match classic safeParse error
@@ -285,6 +285,8 @@ Byte-identical snapshot output with turkerdev/fastify-type-provider-zod `fastify
 - [x] selectParseStrategy falls back to classic safeParse and emits a warning
 - [x] selectParseStrategy returns the fast path without warning when healthy
 - [x] Fast-path error shares one message accessor across instances
+- [x] Fast-path error restores Error.stackTraceLimit after construction
+- [x] Fast-path error still constructs when Error.stackTraceLimit is not writable
 
 ## Pipe kinds detection (`utils/pipe-kinds-in-tree.test.ts`) — 9 tests
 
