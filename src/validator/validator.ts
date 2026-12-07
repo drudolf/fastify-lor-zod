@@ -65,9 +65,9 @@ const coerceSingleToArray = (
  * Fastify validator compiler that uses Zod's parser core for request validation.
  *
  * Semantically equivalent to `schema.safeParse`, but errors are constructed
- * lazily (~3x faster error path). If the installed Zod version fails the
- * internals self-check, the compiler transparently falls back to
- * `schema.safeParse`.
+ * lazily and without stack frames (faster error path). If the installed Zod
+ * version fails the internals self-check, the compiler transparently falls
+ * back to `schema.safeParse`.
  *
  * Validates all HTTP parts (body, querystring, params, headers). On success returns
  * `{ value }` with the parsed data. On failure augments the `ZodError` with
