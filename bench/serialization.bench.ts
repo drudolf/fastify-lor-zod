@@ -29,16 +29,16 @@ import {
 
 let _result: unknown;
 
+const compileOne = (s: typeof lorZodSerializer, schema: unknown, url: string) =>
+  s({ schema, method: 'GET', url } as Parameters<typeof lorZodSerializer>[0]);
+
 const compile = (
   serializers: Record<string, typeof lorZodSerializer>,
   schema: unknown,
   url: string,
 ) =>
   Object.fromEntries(
-    Object.entries(serializers).map(([name, s]) => [
-      name,
-      s({ schema, method: 'GET', url } as Parameters<typeof lorZodSerializer>[0]),
-    ]),
+    Object.entries(serializers).map(([name, s]) => [name, compileOne(s, schema, url)]),
   );
 
 const allProviders = {
@@ -65,12 +65,12 @@ const codecProviders = {
 // round-trips, fail loudly instead of benching a wrong code path. Checks
 // both a native-type codec (Date→ISO) and a custom encode function (money).
 for (const [name, compiler] of Object.entries(codecProviders)) {
-  const dateProbe = compile({ probe: compiler }, UserResponseWithCodec, '/probe').probe;
+  const dateProbe = compileOne(compiler, UserResponseWithCodec, '/probe');
   const dateOutput = JSON.parse(dateProbe(validUserResponseDataWithCodec));
   if (dateOutput.createdAt !== '2025-01-01T00:00:00.000Z') {
     throw new Error(`[bench] ${name} failed the date-codec round-trip: ${dateOutput.createdAt}`);
   }
-  const moneyProbe = compile({ probe: compiler }, OrderSchemaWithCodec, '/probe').probe;
+  const moneyProbe = compileOne(compiler, OrderSchemaWithCodec, '/probe');
   const moneyOutput = JSON.parse(moneyProbe(validOrderDataWithCodec));
   if (moneyOutput.totals.total !== '$355.89') {
     throw new Error(
