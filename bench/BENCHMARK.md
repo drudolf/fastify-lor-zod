@@ -1,6 +1,6 @@
 # Benchmarks
 
-Throughput and cold-start benchmarks for `fastify-lor-zod` against the other Fastify + Zod type providers. Reproduce with `pnpm bench` (all providers) or `pnpm bench:lib lor-zod` (this library only).
+Throughput and cold-start benchmarks for `fastify-lor-zod` against the other Fastify + Zod type providers. Reproduce with `pnpm bench` (all providers) or `pnpm bench:lib` (this library only).
 
 Providers compared:
 
@@ -65,7 +65,8 @@ Measured on Apple M3 Max, Node.js 24, Zod 4.4.3, against fastify-type-provider-z
 Reproduce:
 
 - `pnpm bench` — all providers
-- `pnpm bench:lib lor-zod` — this library only
+- `pnpm bench:lib` — this library only
+- `pnpm bench -t "Cold start"` — one scenario group (`-t` matches the group name)
 - `pnpm bench:memory` — error-path GC / memory profile
 
 [^transform]: One-way transforms in response schemas: fastify-type-provider-zod 7 and @fastify/type-provider-zod throw at request time (`safeEncode` cannot run one-way transforms; upstream [#208](https://github.com/turkerdev/fastify-type-provider-zod/issues/208) regressed in v7), and fastify-zod-openapi rejects the schema at startup. lor-zod detects transforms at compile time and serializes them via `safeParse`; its parse variant shares that code path (not benched separately). The fast variant rejects codec, transform, and preprocess schemas at route registration (`fast-json-stringify` cannot execute them) — hence "Unsupported" in the codec and transform rows.

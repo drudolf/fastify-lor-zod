@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+import type { Bench, BenchRunOptions } from 'vitest';
 import { z } from 'zod';
 
 // --- Shared schemas (identical across all providers) ---
@@ -447,8 +449,34 @@ export const makeBenchRoutes = (count: number): BenchRoute[] =>
 
 // --- Bench options (consistent across all benchmarks) ---
 
-export const benchOpts = {
+const benchOpts: BenchRunOptions = {
   time: 1000,
   warmupTime: 200,
   iterations: 100,
-} as const;
+};
+
+/**
+ * Registers one benchmark per named subject and runs them as a single
+ * comparison group with the shared run options. `run` receives the subject
+ * and `input`; routing the input through a local keeps the hot loop off module
+ * export getters, whose overhead vitest warns about. A lone subject runs on
+ * its own, since `bench.compare` needs two or more.
+ *
+ * Under `vitest bench --mode lib` (`pnpm bench:lib`) only this library's
+ * subjects run, matched by `lor-zod` in the name.
+ */
+export const compareSubjects = <T, I>(
+  bench: Bench,
+  subjects: Record<string, T>,
+  input: I,
+  run: (subject: T, input: I) => unknown,
+): Promise<unknown> => {
+  const selected = Object.entries(subjects).filter(
+    ([name]) => import.meta.env.MODE !== 'lib' || name.includes('lor-zod'),
+  );
+  const registrations = selected.map(([name, subject]) => bench(name, () => run(subject, input)));
+  const [single, ...rest] = registrations;
+  return single && rest.length === 0
+    ? single.run(benchOpts)
+    : bench.compare(...registrations, benchOpts);
+};
