@@ -20,7 +20,6 @@ export default defineConfig({
     },
     benchmark: {
       include: ['bench/**/*.bench.ts'],
-      outputJson: 'bench/results.json',
     },
   },
 });

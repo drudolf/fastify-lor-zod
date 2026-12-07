@@ -60,13 +60,30 @@ const MESSAGE_DESCRIPTOR: PropertyDescriptor = Object.freeze({
 });
 
 /**
+ * Sets `Error.stackTraceLimit` and reports whether the write took effect.
+ *
+ * A hardened realm may freeze `Error`; the assignment then throws and the
+ * caller simply lets V8 capture frames as usual.
+ */
+const trySetStackTraceLimit = (limit: number): boolean => {
+  try {
+    Error.stackTraceLimit = limit;
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * ZodError-compatible validation error with lazy message construction.
  *
- * Classic `ZodError` construction eagerly pretty-prints all issues into
- * `message` and defines five per-instance closures — ~20µs per error. This
- * class defers the message to first access and keeps methods on the prototype,
- * matching the classic error's observable layout: own enumerable `name` and
- * `message`, own non-enumerable `issues` and `_zod`, captured `stack`.
+ * Classic `ZodError` construction on Zod < 4.6 eagerly pretty-prints all
+ * issues into `message` and defines five per-instance closures — ~20µs per
+ * error. This class defers the message to first access, keeps methods on the
+ * prototype, and skips stack-frame capture, matching the observable layout of
+ * a Zod 4.6 `safeParse` error: own enumerable `name` and `message`, own
+ * non-enumerable `issues` and `_zod`, and a `stack` that holds only the
+ * `name: message` header.
  */
 class LorZodError extends Error implements z.ZodError {
   // `type` and `_zod.output` satisfy `implements z.ZodError`; they are
@@ -82,7 +99,17 @@ class LorZodError extends Error implements z.ZodError {
   declare readonly issues: core.$ZodIssue[];
 
   constructor(issues: core.$ZodIssue[]) {
-    super();
+    // V8 walks and captures stack frames inside the Error constructor, which
+    // dominates a failed parse once message construction is lazy. Zod 4.6
+    // suppresses the frames the same way for `safeParse` errors; the header
+    // is still formatted from `name` and `message` on first read of `stack`.
+    const limit = Error.stackTraceLimit;
+    const suppressed = trySetStackTraceLimit(0);
+    try {
+      super();
+    } finally {
+      if (suppressed) Error.stackTraceLimit = limit;
+    }
     this.name = 'ZodError';
     Object.defineProperty(this, 'issues', { value: issues, enumerable: false });
     Object.defineProperty(this, '_zod', {
@@ -126,9 +153,10 @@ Object.defineProperty(LorZodError, 'name', { value: 'ZodError' });
  * Drop-in `safeParse` replacement that skips classic `ZodError` construction.
  *
  * Runs the parser core directly and, on failure, finalizes issues and wraps
- * them in a {@link LorZodError} — ~3x faster than `schema.safeParse` on the
- * error path, identical on success. Throws `core.$ZodAsyncError` for async
- * schemas, matching `safeParse` behavior.
+ * them in a {@link LorZodError} — several times faster than `schema.safeParse`
+ * on Zod < 4.6 (eager error construction) and ahead of its lazy error on 4.6+,
+ * identical on success. Throws `core.$ZodAsyncError` for async schemas,
+ * matching `safeParse` behavior.
  *
  * @param schema - Zod schema to validate against
  * @param data - Raw input to validate

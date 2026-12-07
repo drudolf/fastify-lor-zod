@@ -12,8 +12,8 @@ A Fastify type provider for **Zod v4** with full OpenAPI support. A ground-up re
 ## Why fastify-lor-zod?
 
 - **Zod v4 native** -- uses `safeEncode`, `toJSONSchema`, codecs, and registries directly
-- **Smart serializer** -- auto-detects codecs at compile time; falls back to `safeParse` for ~15% faster non-codec schemas
-- **Fast validation errors** -- lazy `ZodError` construction on the error path; 1.1--1.5x faster error responses than alternatives, with a safe automatic fallback
+- **Smart serializer** -- auto-detects codecs at compile time; falls back to `safeParse` for ~10--15% faster non-codec schemas
+- **Fast validation errors** -- lazy, frame-less `ZodError` construction on the error path; 1.1--1.4x faster error responses than the other type providers, with a safe automatic fallback
 - **Complete OpenAPI** -- all HTTP parts, nullable types, discriminated unions, recursive schemas, content types
 - **Type-safe end-to-end** -- `req.body`, `req.params`, `req.query`, `req.headers`, and `reply.send()` fully typed
 - **100% test coverage** with snapshot parity against `fastify-type-provider-zod`
@@ -97,8 +97,8 @@ app.setSerializerCompiler(serializerCompiler);
 
 ## Benchmarks
 
-- **Fastest on the common shapes** — leads the other validating Zod providers on plain objects and discriminated unions (native `JSON.stringify` beats fast-json-stringify on `anyOf`); stays competitive on the rest.
-- **Faster error responses** — lazy error construction makes rejected requests ~1.1--1.5x faster than the next-fastest provider (up to ~4.5x vs zod-openapi), where it counts under load.
+- **Fast on the common shapes** — ahead of both fastify-type-provider-zod forks on every serialization shape (1.08--1.14x) and of fastify-zod-openapi on discriminated unions (native `JSON.stringify` beats fast-json-stringify on `anyOf`); within ~5% of it on plain objects and recursive trees, where fast-json-stringify wins.
+- **Faster error responses** — lazy, frame-less error construction makes rejected requests ~1.1--1.4x faster than the next-fastest provider (3.5x or more vs zod-openapi), where it counts under load.
 - **On par on the success path** — no validation-speed regression to buy the above.
 - **Does what others can't** — serializes one-way transforms in responses that fastify-type-provider-zod throws on and fastify-zod-openapi rejects.
 

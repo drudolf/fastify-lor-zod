@@ -18,7 +18,7 @@ import {
   serializerCompiler as samchungySerializer,
   validatorCompiler as samchungyValidator,
 } from 'fastify-zod-openapi';
-import { bench, describe } from 'vitest';
+import { test } from 'vitest';
 
 import type { FastifyLorZodTypeProvider } from '../src/index.js';
 import {
@@ -29,7 +29,7 @@ import { serializerCompiler as lorZodSerializer } from '../src/serializer/serial
 import { validatorCompiler as lorZodValidator } from '../src/validator/validator.js';
 import {
   type BenchRoute,
-  benchOpts,
+  compareSubjects,
   FullRouteSchema,
   makeBenchRoutes,
   validCreateUserData,
@@ -156,46 +156,19 @@ for (const [name, build] of Object.entries(builders)) {
 }
 
 // Pre-build apps (OpenAPI generation happens at app.swagger() time)
-const lorZodApp = await buildLorZodApp();
-const turkerApp = await buildTurkerApp();
-const fastifyOrgApp = await buildFastifyOrgApp();
-const samchungyApp = await buildSamchungyApp();
+const apps = {
+  'fastify-lor-zod': await buildLorZodApp(),
+  'fastify-type-provider-zod': await buildTurkerApp(),
+  '@fastify/type-provider-zod': await buildFastifyOrgApp(),
+  'fastify-zod-openapi': await buildSamchungyApp(),
+};
 
-describe('OpenAPI spec generation — cold (build + ready)', () => {
-  bench(
-    'fastify-lor-zod',
-    async () => {
-      _result = await buildLorZodApp();
-    },
-    benchOpts,
-  );
+test('OpenAPI spec generation — cold (build + ready)', ({ bench }) =>
+  compareSubjects(bench, builders, DEFAULT_ROUTES, async (build, routes) => {
+    _result = await build(routes);
+  }));
 
-  bench(
-    'fastify-type-provider-zod',
-    async () => {
-      _result = await buildTurkerApp();
-    },
-    benchOpts,
-  );
-
-  bench(
-    '@fastify/type-provider-zod',
-    async () => {
-      _result = await buildFastifyOrgApp();
-    },
-    benchOpts,
-  );
-
-  bench(
-    'fastify-zod-openapi',
-    async () => {
-      _result = await buildSamchungyApp();
-    },
-    benchOpts,
-  );
-});
-
-describe('Validation — error path (validator only)', () => {
+test('Validation — error path (validator only)', ({ bench }) => {
   const invalidBody = { name: 123, email: 'not-an-email' };
 
   const validatorArgs = {
@@ -205,111 +178,41 @@ describe('Validation — error path (validator only)', () => {
     url: '/users/:id',
   };
 
-  const lorZodValidate = lorZodValidator(validatorArgs as Parameters<typeof lorZodValidator>[0]);
+  const validators = {
+    'fastify-lor-zod': lorZodValidator(validatorArgs as Parameters<typeof lorZodValidator>[0]),
+    'fastify-type-provider-zod': turkerValidator(
+      validatorArgs as Parameters<typeof turkerValidator>[0],
+    ),
+    '@fastify/type-provider-zod': fastifyOrgValidator(
+      validatorArgs as Parameters<typeof fastifyOrgValidator>[0],
+    ),
+    'fastify-zod-openapi': samchungyValidator(
+      validatorArgs as Parameters<typeof samchungyValidator>[0],
+    ),
+  };
 
-  const turkerValidate = turkerValidator(validatorArgs as Parameters<typeof turkerValidator>[0]);
-
-  const fastifyOrgValidate = fastifyOrgValidator(
-    validatorArgs as Parameters<typeof fastifyOrgValidator>[0],
-  );
-
-  const samchungyValidate = samchungyValidator(
-    validatorArgs as Parameters<typeof samchungyValidator>[0],
-  );
-
-  bench(
-    'fastify-lor-zod',
-    () => {
-      _result = lorZodValidate(invalidBody);
-    },
-    benchOpts,
-  );
-
-  bench(
-    'fastify-type-provider-zod',
-    () => {
-      _result = turkerValidate(invalidBody);
-    },
-    benchOpts,
-  );
-
-  bench(
-    '@fastify/type-provider-zod',
-    () => {
-      _result = fastifyOrgValidate(invalidBody);
-    },
-    benchOpts,
-  );
-
-  bench(
-    'fastify-zod-openapi',
-    () => {
-      _result = samchungyValidate(invalidBody);
-    },
-    benchOpts,
-  );
+  return compareSubjects(bench, validators, invalidBody, (validate, body) => {
+    _result = validate(body);
+  });
 });
 
-describe('Validation — error path (end-to-end via app.inject)', () => {
-  const invalidPayload = { name: 123, email: 'not-an-email' };
+test('Validation — error path (end-to-end via app.inject)', ({ bench }) => {
   const injectOpts = {
     method: 'POST' as const,
     url: '/users/1',
     headers: { 'x-api-key': 'bench' },
-    payload: invalidPayload,
+    payload: { name: 123, email: 'not-an-email' },
   };
 
-  bench(
-    'fastify-lor-zod',
-    async () => {
-      _result = await lorZodApp.inject(injectOpts);
-    },
-    benchOpts,
-  );
-
-  bench(
-    'fastify-type-provider-zod',
-    async () => {
-      _result = await turkerApp.inject(injectOpts);
-    },
-    benchOpts,
-  );
-
-  bench(
-    '@fastify/type-provider-zod',
-    async () => {
-      _result = await fastifyOrgApp.inject(injectOpts);
-    },
-    benchOpts,
-  );
-
-  bench(
-    'fastify-zod-openapi',
-    async () => {
-      _result = await samchungyApp.inject(injectOpts);
-    },
-    benchOpts,
-  );
+  return compareSubjects(bench, apps, injectOpts, async (app, opts) => {
+    _result = await app.inject(opts);
+  });
 });
 
-describe('Request lifecycle — success path (end-to-end via app.inject)', () => {
-  const apps = {
-    'fastify-lor-zod': lorZodApp,
-    'fastify-type-provider-zod': turkerApp,
-    '@fastify/type-provider-zod': fastifyOrgApp,
-    'fastify-zod-openapi': samchungyApp,
-  };
-
-  for (const [name, app] of Object.entries(apps)) {
-    bench(
-      name,
-      async () => {
-        _result = await app.inject(validInjectOpts);
-      },
-      benchOpts,
-    );
-  }
-});
+test('Request lifecycle — success path (end-to-end via app.inject)', ({ bench }) =>
+  compareSubjects(bench, apps, validInjectOpts, async (app, opts) => {
+    _result = await app.inject(opts);
+  }));
 
 // Cold start including first OpenAPI generation. Fresh schemas are constructed
 // inside the timed iteration so schema-keyed caches stay genuinely cold; the
@@ -318,16 +221,9 @@ describe('Request lifecycle — success path (end-to-end via app.inject)', () =>
 // deltas, not ratios. Apps are closed inside the iteration (symmetric for all
 // providers) so open handles don't accumulate across hundreds of samples.
 // See makeBenchRoutes for the anti-dedup caveat.
-describe('Cold start — 50 routes (build + ready + first swagger())', () => {
-  for (const [name, build] of Object.entries(builders)) {
-    bench(
-      name,
-      async () => {
-        const app = await build(makeBenchRoutes(50));
-        _result = app.swagger();
-        await app.close();
-      },
-      benchOpts,
-    );
-  }
-});
+test('Cold start — 50 routes (build + ready + first swagger())', ({ bench }) =>
+  compareSubjects(bench, builders, makeBenchRoutes, async (build, makeRoutes) => {
+    const app = await build(makeRoutes(50));
+    _result = app.swagger();
+    await app.close();
+  }));

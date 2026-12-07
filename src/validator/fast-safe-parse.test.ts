@@ -40,12 +40,37 @@ describe('Fast safe parse', () => {
       expect(error instanceof Error).toBe(true);
     });
 
-    it('Fast-path error has name ZodError and captured stack trace', () => {
-      const error = failFast(UserSchema, invalidUser);
+    it('Fast-path error has name ZodError and a frame-less stack like classic safeParse', () => {
+      const fast = failFast(UserSchema, invalidUser);
+      const classic = failClassic(UserSchema, invalidUser);
 
-      expect(error.name).toBe('ZodError');
-      assert(typeof error.stack === 'string');
-      expect(error.stack.length).toBeGreaterThan(0);
+      expect(fast.name).toBe('ZodError');
+      assert(typeof fast.stack === 'string');
+      expect(fast.stack).not.toMatch(/^\s+at /m);
+      expect(fast.stack).toBe(classic.stack);
+    });
+
+    it('Fast-path error restores Error.stackTraceLimit after construction', () => {
+      const before = Error.stackTraceLimit;
+
+      failFast(UserSchema, invalidUser);
+
+      expect(Error.stackTraceLimit).toBe(before);
+      expect(new Error('probe').stack).toMatch(/^\s+at /m);
+    });
+
+    it('Fast-path error still constructs when Error.stackTraceLimit is not writable', () => {
+      const descriptor = Object.getOwnPropertyDescriptor(Error, 'stackTraceLimit');
+      assert(descriptor);
+      Object.defineProperty(Error, 'stackTraceLimit', { ...descriptor, writable: false });
+
+      try {
+        const error = failFast(UserSchema, invalidUser);
+        expect(error.name).toBe('ZodError');
+        expect(error.issues).toHaveLength(2);
+      } finally {
+        Object.defineProperty(Error, 'stackTraceLimit', descriptor);
+      }
     });
 
     it('Fast-path error message matches classic safeParse message exactly', () => {
