@@ -47,9 +47,7 @@ const parseSpec = (): SpecEntry[] => {
   let currentSection = '';
   let currentSubsection = '';
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
+  for (const [i, line] of lines.entries()) {
     // ## Section (`filename.test.ts`) — N tests
     const sectionMatch = line.match(/^## .+\(`([^)]+\.test\.ts)`\)/);
     if (sectionMatch) {
@@ -63,18 +61,18 @@ const parseSpec = (): SpecEntry[] => {
     }
 
     // ### Subsection
-    const subsectionMatch = line.match(/^### (.+?)(?:\s*—.*)?$/);
-    if (subsectionMatch) {
-      currentSubsection = subsectionMatch[1].trim();
+    const subsection = line.match(/^### (.+?)(?:\s*—.*)?$/)?.[1];
+    if (subsection !== undefined) {
+      currentSubsection = subsection.trim();
       continue;
     }
 
     // - [x] or - [ ] test name
-    const entryMatch = line.match(/^- \[([ x])\] (.+)$/);
-    if (entryMatch && currentFile) {
+    const [, mark, entryName] = line.match(/^- \[([ x])\] (.+)$/) ?? [];
+    if (entryName !== undefined && currentFile) {
       entries.push({
-        name: entryMatch[2].trim(),
-        checked: entryMatch[1] === 'x',
+        name: entryName.trim(),
+        checked: mark === 'x',
         file: currentFile,
         section: currentSection,
         subsection: currentSubsection,
@@ -133,16 +131,14 @@ const parseTestFiles = (): TestEntry[] => {
     const content = readFileSync(resolve(root, file), 'utf-8');
     const lines = content.split('\n');
 
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-
+    for (const [i, line] of lines.entries()) {
       // Match it('name', ...) or it.todo('name')
-      const itMatch = line.match(/\bit(\.todo)?\(\s*['"](.+?)['"]/);
-      if (itMatch) {
+      const [, todoMarker, itName] = line.match(/\bit(\.todo)?\(\s*['"](.+?)['"]/) ?? [];
+      if (itName !== undefined) {
         entries.push({
-          name: itMatch[2],
+          name: itName,
           file,
-          todo: itMatch[1] === '.todo',
+          todo: todoMarker === '.todo',
           line: i + 1,
         });
       }
