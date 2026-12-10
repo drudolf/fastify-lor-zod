@@ -230,6 +230,41 @@ describe('validator', () => {
       expect(response.statusCode).toBe(200);
       expect(response.headers['x-response-id']).toBe('abc-123');
     });
+
+    // Fastify < 5.11.0 applied a validator result only when the value was
+    // truthy, so the handler received the raw input for these bodies
+    // (fastify/fastify#6483). Guards the peer floor.
+    it('passes falsy parsed body values to the handler', async () => {
+      const cases = [
+        { schema: z.coerce.number(), payload: '0', expected: 0 },
+        { schema: z.string().trim(), payload: '   ', expected: '' },
+        {
+          schema: z.string().transform((value) => value === 'yes'),
+          payload: 'no',
+          expected: false,
+        },
+        {
+          schema: z.object({ a: z.string() }).transform(() => null),
+          payload: { a: 'x' },
+          expected: null,
+        },
+      ];
+
+      for (const { schema, payload, expected } of cases) {
+        const app = buildApp();
+        app.post('/', { schema: { body: schema } }, (req) => ({ body: req.body }));
+
+        const response = await app.inject({
+          method: 'POST',
+          url: '/',
+          headers: { 'content-type': 'application/json' },
+          payload: JSON.stringify(payload),
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ body: expected });
+      }
+    });
   });
   describe('single-to-array coercion (#151)', () => {
     it('Coerces single querystring value into array for z.array schema (#151)', async () => {

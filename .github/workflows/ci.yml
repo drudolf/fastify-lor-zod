@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { peer: fastify, version: '5.7.0' } # lowest supported (>=5.7.0 <6)
+          - { peer: fastify, version: '5.11.0' } # lowest supported (>=5.11.0 <6)
           - { peer: fastify, version: '5' } # latest 5.x
           - { peer: fast-json-stringify, version: '6.0.0' } # lowest supported (>=6.0.0 <8)
           - { peer: fast-json-stringify, version: '7' } # latest 7.x
