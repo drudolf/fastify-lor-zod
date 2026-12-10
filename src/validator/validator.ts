@@ -2,6 +2,7 @@ import type { FastifySchemaCompiler } from 'fastify';
 import type { z } from 'zod';
 
 import { mapIssueToValidationError } from '../utils/map-issue-to-validation-error.js';
+import { isZodType } from '../utils/schema-tree.js';
 import { fastPathSelfCheck, selectParseStrategy } from './fast-safe-parse.js';
 
 /** HTTP parts where Fastify's parser returns a single string for single-valued inputs (#151). */
@@ -81,6 +82,9 @@ const coerceSingleToArray = (
  * Use {@link isRequestValidationError} in your error handler to detect and access
  * the structured validation details.
  *
+ * Throws at route registration when the schema is not a Zod schema (for example a
+ * JSON Schema boolean or a plain JSON Schema object).
+ *
  * @returns A Fastify schema compiler function
  *
  * @example
@@ -90,9 +94,24 @@ const coerceSingleToArray = (
  * app.setValidatorCompiler(validatorCompiler);
  * ```
  */
-export const validatorCompiler: FastifySchemaCompiler<z.ZodType> =
-  ({ schema, httpPart }) =>
-  (data: unknown) => {
+export const validatorCompiler: FastifySchemaCompiler<z.ZodType> = ({
+  schema,
+  httpPart,
+  method,
+  url,
+}) => {
+  // Fastify hands any schema value to a custom compiler unchanged — including
+  // the JSON Schema booleans `true`/`false` (since 5.12.2) and plain JSON
+  // Schema objects. Fail at route registration instead of answering every
+  // request with a 500 from deep inside the parser.
+  if (!isZodType(schema)) {
+    throw new Error(
+      `[fastify-lor-zod] validatorCompiler received a non-Zod ${httpPart ?? 'request'} schema: ${method} ${url}. ` +
+        'Pass a Zod schema, or set a different validator compiler for this route.',
+    );
+  }
+
+  return (data: unknown) => {
     const result =
       httpPart !== undefined && ARRAYABLE_PARTS.has(httpPart)
         ? coerceSingleToArray(schema, data)
@@ -110,3 +129,4 @@ export const validatorCompiler: FastifySchemaCompiler<z.ZodType> =
     }
     return { value: result.data };
   };
+};

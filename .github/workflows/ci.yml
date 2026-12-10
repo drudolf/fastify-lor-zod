@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { peer: fastify, version: '5.7.0' } # lowest supported (>=5.7.0 <6)
+          - { peer: fastify, version: '5.11.0' } # lowest supported (>=5.11.0 <6)
           - { peer: fastify, version: '5' } # latest 5.x
           - { peer: fast-json-stringify, version: '6.0.0' } # lowest supported (>=6.0.0 <8)
           - { peer: fast-json-stringify, version: '7' } # latest 7.x
@@ -88,6 +88,6 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage
-      - uses: davelosert/vitest-coverage-report-action@2500dafcee7dd64f85ab689c0b83798a8359770e # v2
+      - uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2
         with:
           json-summary-path: coverage-summary.json

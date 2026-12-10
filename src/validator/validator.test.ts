@@ -230,6 +230,41 @@ describe('validator', () => {
       expect(response.statusCode).toBe(200);
       expect(response.headers['x-response-id']).toBe('abc-123');
     });
+
+    // Fastify < 5.11.0 applied a validator result only when the value was
+    // truthy, so the handler received the raw input for these bodies
+    // (fastify/fastify#6483). Guards the peer floor.
+    it('passes falsy parsed body values to the handler', async () => {
+      const cases = [
+        { schema: z.coerce.number(), payload: '0', expected: 0 },
+        { schema: z.string().trim(), payload: '   ', expected: '' },
+        {
+          schema: z.string().transform((value) => value === 'yes'),
+          payload: 'no',
+          expected: false,
+        },
+        {
+          schema: z.object({ a: z.string() }).transform(() => null),
+          payload: { a: 'x' },
+          expected: null,
+        },
+      ];
+
+      for (const { schema, payload, expected } of cases) {
+        const app = buildApp();
+        app.post('/', { schema: { body: schema } }, (req) => ({ body: req.body }));
+
+        const response = await app.inject({
+          method: 'POST',
+          url: '/',
+          headers: { 'content-type': 'application/json' },
+          payload: JSON.stringify(payload),
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ body: expected });
+      }
+    });
   });
   describe('single-to-array coercion (#151)', () => {
     it('Coerces single querystring value into array for z.array schema (#151)', async () => {
@@ -478,6 +513,39 @@ describe('validator', () => {
           validation: [expect.objectContaining({ instancePath: '/filter/tags' })],
         }),
       });
+    });
+  });
+  describe('non-Zod schema guard', () => {
+    // Invoked directly: Fastify < 5.12.2 skips a `false` schema instead of
+    // handing it to the compiler (GHSA-hwr6-493r-vm6h), so a route-level
+    // assertion would depend on the installed Fastify version.
+    it('rejects a boolean request schema', () => {
+      expect(() =>
+        validatorCompiler({
+          schema: false as unknown as z.ZodType,
+          url: '/deny',
+          method: 'POST',
+          httpPart: 'body',
+        }),
+      ).toThrow('[fastify-lor-zod] validatorCompiler received a non-Zod body schema: POST /deny.');
+    });
+
+    it('rejects a plain JSON Schema request schema at route registration', async () => {
+      const app = buildApp();
+      const jsonSchema = { type: 'object', properties: { name: { type: 'string' } } };
+      app.get('/users', { schema: { querystring: jsonSchema as unknown as z.ZodType } }, () => ({
+        ok: true,
+      }));
+
+      await expect(app.ready()).rejects.toThrow(
+        '[fastify-lor-zod] validatorCompiler received a non-Zod querystring schema: GET /users.',
+      );
+    });
+
+    it('reports a non-Zod schema without httpPart as a request schema', () => {
+      expect(() =>
+        validatorCompiler({ schema: true as unknown as z.ZodType, url: '/', method: 'GET' }),
+      ).toThrow('[fastify-lor-zod] validatorCompiler received a non-Zod request schema: GET /.');
     });
   });
 });
