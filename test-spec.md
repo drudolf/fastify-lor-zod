@@ -1,6 +1,6 @@
 # Test Specification
 
-## Request Validation (`validator/validator.test.ts`) — 26 tests
+## Request Validation (`validator/validator.test.ts`) — 29 tests
 
 - [x] Accepts valid querystring parameters
 - [x] Accepts requests on routes without schema
@@ -28,6 +28,9 @@
 - [x] Does not false-coerce when union matches non-array branch (#151)
 - [x] Does not coerce nested array path (#151)
 - [x] Passes falsy parsed body values to the handler
+- [x] Rejects a boolean request schema
+- [x] Rejects a plain JSON Schema request schema at route registration
+- [x] Reports a non-Zod schema without httpPart as a request schema
 
 ## Serialization (`serializer/serializer.test.ts`) — 45 tests
 

@@ -515,4 +515,37 @@ describe('validator', () => {
       });
     });
   });
+  describe('non-Zod schema guard', () => {
+    // Invoked directly: Fastify < 5.12.2 skips a `false` schema instead of
+    // handing it to the compiler (GHSA-hwr6-493r-vm6h), so a route-level
+    // assertion would depend on the installed Fastify version.
+    it('rejects a boolean request schema', () => {
+      expect(() =>
+        validatorCompiler({
+          schema: false as unknown as z.ZodType,
+          url: '/deny',
+          method: 'POST',
+          httpPart: 'body',
+        }),
+      ).toThrow('[fastify-lor-zod] validatorCompiler received a non-Zod body schema: POST /deny.');
+    });
+
+    it('rejects a plain JSON Schema request schema at route registration', async () => {
+      const app = buildApp();
+      const jsonSchema = { type: 'object', properties: { name: { type: 'string' } } };
+      app.get('/users', { schema: { querystring: jsonSchema as unknown as z.ZodType } }, () => ({
+        ok: true,
+      }));
+
+      await expect(app.ready()).rejects.toThrow(
+        '[fastify-lor-zod] validatorCompiler received a non-Zod querystring schema: GET /users.',
+      );
+    });
+
+    it('reports a non-Zod schema without httpPart as a request schema', () => {
+      expect(() =>
+        validatorCompiler({ schema: true as unknown as z.ZodType, url: '/', method: 'GET' }),
+      ).toThrow('[fastify-lor-zod] validatorCompiler received a non-Zod request schema: GET /.');
+    });
+  });
 });

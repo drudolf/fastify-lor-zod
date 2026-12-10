@@ -73,6 +73,10 @@ app.withTypeProvider<FastifyLorZodTypeProvider>().get(
 app.listen({ port: 3000 });
 ```
 
+Every `params`, `querystring`, `headers`, and `body` schema must be a Zod schema; `validatorCompiler` rejects anything else with an error at startup. The serializer compilers are lenient instead: a non-Zod `response` schema is not an error, and the response is sent through plain `JSON.stringify` — neither validated nor stripped of extra properties.
+
+> **Note** -- Write header schema keys in lowercase. Node.js lowercases incoming header names, and Fastify only normalizes the keys of plain JSON Schemas, not of Zod schemas. `z.object({ 'X-Api-Key': z.string() })` never matches a request: a required key rejects every request, and an optional key is silently never validated. Use `z.object({ 'x-api-key': z.string() })`.
+
 ## Serializer Compilers
 
 Three strategies for different trade-offs:
