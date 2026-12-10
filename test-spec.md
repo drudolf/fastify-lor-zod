@@ -1,6 +1,6 @@
 # Test Specification
 
-## Request Validation (`validator/validator.test.ts`) — 25 tests
+## Request Validation (`validator/validator.test.ts`) — 26 tests
 
 - [x] Accepts valid querystring parameters
 - [x] Accepts requests on routes without schema
@@ -27,6 +27,7 @@
 - [x] Does not coerce body single value to array (#151)
 - [x] Does not false-coerce when union matches non-array branch (#151)
 - [x] Does not coerce nested array path (#151)
+- [x] Passes falsy parsed body values to the handler
 
 ## Serialization (`serializer/serializer.test.ts`) — 45 tests
 
